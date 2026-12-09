@@ -62,7 +62,7 @@ Derived metrics (`paid.spend`, `paid.cost_per_booking`, `paid.roas`, …) are **
 | Awareness | Website sessions | `ga4.sessions` | GA4 |
 | Awareness | Organic search sessions | `ga4.organic_sessions` | GA4 |
 | Awareness | New users | `ga4.new_users` | GA4 |
-| Awareness | LinkedIn impressions | `linkedin_ads.impressions` | LinkedIn Ads |
+| Awareness | LinkedIn impressions (also by campaign, `campaign:<id>`) | `linkedin_ads.impressions` | LinkedIn Marketing API |
 | Awareness | Meta impressions | `meta_ads.impressions` | Meta Ads |
 | Awareness | Search clicks / impressions | `gsc.clicks`, `gsc.impressions` | Search Console (via GA4) |
 | Awareness | Search CTR / avg. position (lower is better) | `gsc.ctr`, `gsc.avg_position` | derived |
@@ -70,7 +70,8 @@ Derived metrics (`paid.spend`, `paid.cost_per_booking`, `paid.roas`, …) are **
 | Engagement | Engagement rate | `ga4.engagement_rate` | GA4 |
 | Engagement | Course page views | `ga4.course_page_views` | GA4 |
 | Engagement | Tagged campaign sessions / key events (by UTM campaign and button) | `ga4.campaign_sessions`, `ga4.campaign_key_events` | GA4 |
-| Engagement | LinkedIn clicks / Meta clicks | `linkedin_ads.clicks`, `meta_ads.clicks` | Ads |
+| Engagement | LinkedIn clicks (also by campaign) / Meta clicks | `linkedin_ads.clicks`, `meta_ads.clicks` | Ads |
+| Engagement | LinkedIn CTR | `linkedin_ads.ctr` | derived |
 | Engagement | Marketing emails sent / opens / clicks (also per email, `email:<name>`) | `hubspot.emails_sent`, `hubspot.email_opens`, `hubspot.email_clicks` | HubSpot |
 | Engagement | Email open rate / click rate | `hubspot.email_open_rate`, `hubspot.email_click_rate` | derived |
 | Engagement | Paid CTR (blended) | `paid.ctr` | derived |
@@ -87,6 +88,7 @@ Derived metrics (`paid.spend`, `paid.cost_per_booking`, `paid.roas`, …) are **
 | Conversion | Academy enrolments (new LearnWorlds learners, by course) | `hubspot.academy_enrolments` | HubSpot |
 | Conversion | Free course sign-ups | `ticket_tailor.free_signups` | Ticket Tailor |
 | Conversion | LinkedIn lead-gen leads | `linkedin_ads.leads` | LinkedIn Ads |
+| Conversion | LinkedIn conversions, the Enquiry conversion (also by campaign) | `linkedin_ads.conversions` | LinkedIn Marketing API |
 
 ### Lagging indicators: the outcomes
 | Stage | Metric | Key | Source |
@@ -97,13 +99,15 @@ Derived metrics (`paid.spend`, `paid.cost_per_booking`, `paid.roas`, …) are **
 | Conversion | Academy sales (paid, by course) | `learnworlds.sales` | LearnWorlds |
 | Conversion | Upcoming course fill rate, next 180 days (also per course, `course:<name> <date>`) | `ticket_tailor.fill_rate` | Ticket Tailor |
 | Awareness, Conversion, Revenue | Meta reach, conversions, cost per conversion (also `channel:<platform>`) | `meta_ads.reach`, `meta_ads.conversions`, `meta_ads.cost_per_conversion` | Meta Marketing API / derived |
+| Revenue | LinkedIn ads: pulled daily, overall and by campaign (`campaign:<id>`), spend/impressions/clicks/conversions | `linkedin_ads.*` | LinkedIn Marketing API (`r_ads_reporting`) |
 | Conversion | Checkout-to-booking rate | `checkout.conversion` | derived |
 | Revenue | Booking revenue | `ticket_tailor.revenue` | Ticket Tailor |
 | Revenue | Academy revenue (by course) | `learnworlds.revenue` | LearnWorlds |
 | Revenue | Deals created / deals won | `hubspot.deals_created`, `hubspot.deals_won` | HubSpot |
 | Revenue | Closed-won revenue | `hubspot.won_revenue` | HubSpot |
 | Revenue | ★ Marketing-sourced revenue: bookings + closed-won + Academy (target $1.2m a year, $100k a month) | `marketing.revenue` | derived |
-| Revenue | LinkedIn / Meta / total paid spend | `linkedin_ads.spend`, `meta_ads.spend`, `paid.spend` | Ads / derived |
+| Revenue | LinkedIn (also by campaign) / Meta / total paid spend | `linkedin_ads.spend`, `meta_ads.spend`, `paid.spend` | Ads / derived |
+| Revenue | LinkedIn cost per conversion | `linkedin_ads.cost_per_conversion` | derived |
 | Revenue | Cost per lead | `paid.cost_per_lead` | derived |
 | Revenue | Cost per booking | `paid.cost_per_booking` | derived |
 | Revenue | ROAS | `paid.roas` | derived |
@@ -126,9 +130,10 @@ The main site (www.scrumcraft.com) feeds the dashboard totals, and the other pro
 arrive through the same Zap (a branch for the main property only) as `gsc.*` metrics. GA4 rejects Search Console
 metrics with `date`, so that request asks for 20 named single-day ranges (`2daysAgo`…`21daysAgo`).
 
-**HubSpot**, **Ticket Tailor** and **LearnWorlds** (ScrumCraft Academy) are pulled by the app itself at the start of each daily loop run (and by "Pull now" on
-Metrics & sources), using `HUBSPOT_ACCESS_TOKEN`, `TICKET_TAILOR_API_KEY` and `LEARNWORLDS_SCHOOL_URL` / `LEARNWORLDS_CLIENT_ID` /
-`LEARNWORLDS_CLIENT_SECRET` (client-credentials token per pull). LearnWorlds counts paid, non-refunded payments and leaves out
+**HubSpot**, **Ticket Tailor**, **LearnWorlds** (ScrumCraft Academy), **Meta ads** and **LinkedIn ads** are pulled by the app itself at the start of each daily loop run (and by "Pull now" on
+Metrics & sources), using `HUBSPOT_ACCESS_TOKEN`, `TICKET_TAILOR_API_KEY`, `LEARNWORLDS_SCHOOL_URL` / `LEARNWORLDS_CLIENT_ID` /
+`LEARNWORLDS_CLIENT_SECRET` (client-credentials token per pull), `META_ADS_ACCESS_TOKEN` / `META_AD_ACCOUNT_ID`, and `LINKEDIN_ADS_ACCESS_TOKEN` / `LINKEDIN_AD_ACCOUNT_ID`.
+LinkedIn ads call the Advertising API's `adAnalytics` finder (daily, ACCOUNT and CAMPAIGN pivots) with the read-only `r_ads_reporting` scope, storing spend, impressions, clicks and conversions overall and per campaign (`campaign:<id>`); the first pull backfills a year, later pulls refresh the last 14 days. LearnWorlds counts paid, non-refunded payments and leaves out
 "Added by admin" enrolments, which are usually invoiced and already a HubSpot deal.
 **Each sale is recorded in one place** (agreed 18 and 20 Oct 2026): public instructor-led courses in Ticket Tailor,
 self-paced courses in LearnWorlds (no HubSpot deal added by hand), private instructor-led courses and contract work as
@@ -164,7 +169,7 @@ With no Supabase env set, every page renders a "not connected" state.
 1. Supabase project + apply migration; Vercel project linked to this repo with SSO + env vars
 2. Wire GA4 via Zapier → `/api/ingest/ga4`
 3. ✅ HubSpot + Ticket Tailor pulls (run at the start of each daily loop → same observation table)
-4. Meta ads via the Marketing API (`META_ADS_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID`, read-only `ads_read`), LinkedIn ads via Zapier; SEO via Search Console through the GA4 link (`gsc.*`). Semrush is kept
+4. ✅ Meta ads via the Marketing API (`META_ADS_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID`, read-only `ads_read`), ✅ LinkedIn ads via the Advertising API (`LINKEDIN_ADS_ACCESS_TOKEN`, `LINKEDIN_AD_ACCOUNT_ID`, read-only `r_ads_reporting`, SCM-172); SEO via Search Console through the GA4 link (`gsc.*`). Semrush is kept
    for competitor and keyword research only, not as a feed
 5. Schedule the daily loop (Vercel Cron) and add a morning digest (email/Teams)
 6. ✅ Funnel targets set (MQLs, MQL-to-SQL, revenue); still to add: win rate and pipeline coverage (need closed-lost and open deal value in the HubSpot pull). ✅ MQL workflow live in HubSpot (SCM-220, 22 Oct 2026)
