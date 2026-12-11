@@ -28,6 +28,14 @@ export const env = {
   // LinkedIn Advertising API: access token with r_ads_reporting, and the ad account id(s). Set in Vercel only.
   linkedInAdsAccessToken: process.env.LINKEDIN_ADS_ACCESS_TOKEN ?? "",
   linkedInAdAccountId: process.env.LINKEDIN_AD_ACCOUNT_ID ?? "",
+  // Google Ads API (SCM-175): OAuth client + refresh token, a developer token, and the customer id(s),
+  // read-only reporting. loginCustomerId is the manager (MCC) account if the customer sits under one. Set in Vercel only.
+  googleAdsDeveloperToken: process.env.GOOGLE_ADS_DEVELOPER_TOKEN ?? "",
+  googleAdsClientId: process.env.GOOGLE_ADS_CLIENT_ID ?? "",
+  googleAdsClientSecret: process.env.GOOGLE_ADS_CLIENT_SECRET ?? "",
+  googleAdsRefreshToken: process.env.GOOGLE_ADS_REFRESH_TOKEN ?? "",
+  googleAdsCustomerId: process.env.GOOGLE_ADS_CUSTOMER_ID ?? "",
+  googleAdsLoginCustomerId: process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID ?? "",
 };
 
 export const isConfluenceConfigured = () => Boolean(env.confluenceEmail && env.confluenceApiToken);
@@ -37,6 +45,8 @@ export const isTicketTailorConfigured = () => Boolean(env.ticketTailorApiKey);
 export const isLearnWorldsConfigured = () => Boolean(env.learnWorldsSchoolUrl && env.learnWorldsClientId && env.learnWorldsClientSecret);
 export const isMetaAdsConfigured = () => Boolean(env.metaAdsAccessToken && env.metaAdAccountId);
 export const isLinkedInAdsConfigured = () => Boolean(env.linkedInAdsAccessToken && env.linkedInAdAccountId);
+export const isGoogleAdsConfigured = () =>
+  Boolean(env.googleAdsDeveloperToken && env.googleAdsClientId && env.googleAdsClientSecret && env.googleAdsRefreshToken && env.googleAdsCustomerId);
 
 export const isSupabaseConfigured = () => Boolean(env.supabaseUrl && env.supabaseSecretKey);
 export const isAnthropicConfigured = () => Boolean(env.anthropicApiKey);
