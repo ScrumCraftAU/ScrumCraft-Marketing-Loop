@@ -3,10 +3,13 @@
  * dependency-free for `node --test`; the API calls live in ticket-tailor-pull.ts.
  *
  * Counting rules (Ticket Tailor is the source of truth for bookings):
- *   - bookings  = paid orders (total > 0) that are completed or pending (pending = bank
- *                 transfer not yet received); cancelled and refunded orders don't count
+ *   - bookings  = paid orders (total > 0) with status completed; cancelled orders don't count
  *   - seats     = valid issued event tickets on those orders
- *   - revenue   = order total less refunds, AUD incl. GST (Ticket Tailor's own total)
+ *   - revenue   = order total less refunds, AUD incl. GST (Ticket Tailor's own total), paid orders only
+ *   - unpaid    = orders still pending (offline payment: Zip pay later or bank transfer not yet
+ *                 received), counted apart as unpaid_orders / unpaid_revenue and NOT in revenue
+ *                 (SCM-438, 10 Dec 2026). When one is paid Ticket Tailor marks it completed and the
+ *                 next pull moves it from unpaid to paid on its order day (see reconcileFrom).
  *   - free sign-ups = $0 completed orders (e.g. the free Registered Scrum Basics), a lead
  *                 signal kept apart from bookings
  * Each order counts on the Adelaide day it was created.
@@ -76,24 +79,40 @@ export function fillRateSnapshot(events: TtEvent[], day: string, nowUnix: number
   return out;
 }
 
-const COUNTED = new Set(["completed", "pending"]);
+/**
+ * Earliest Adelaide day a pull must reach back to, so an order paid long after it was booked moves
+ * from unpaid to paid revenue on its order day. `unpaidDays` are the order days of orders pending
+ * now and of days already stored with unpaid orders (those orders may just have been paid).
+ * Returns null when the normal window already covers them. Capped at `maxDays` back.
+ */
+export function reconcileFrom(windowStart: string, unpaidDays: (string | null | undefined)[], yesterday: string, maxDays = 400): number | null {
+  const earliest = unpaidDays.filter((d): d is string => !!d && d < windowStart).sort()[0];
+  if (!earliest) return null;
+  const span = Math.round((Date.parse(yesterday) - Date.parse(earliest)) / 86_400_000) + 1;
+  return Math.min(span, maxDays);
+}
 
 export function ordersToObservations(orders: TtOrder[], days: string[]): { observations: Observation[]; warnings: string[] } {
   const warnings: string[] = [];
   const zero = () => new Map(days.map((d) => [d, 0]));
-  const bookings = zero(), seats = zero(), revenue = zero(), free = zero();
+  const bookings = zero(), seats = zero(), revenue = zero(), free = zero(), unpaid = zero(), unpaidRevenue = zero();
 
   for (const o of orders) {
     const day = adelaideDay(o.created_at * 1000);
-    if (!day || !bookings.has(day) || !COUNTED.has(o.status)) continue;
+    if (!day || !bookings.has(day) || (o.status !== "completed" && o.status !== "pending")) continue;
     const multiplier = o.currency?.base_multiplier || 100;
     if (o.currency?.code && o.currency.code.toLowerCase() !== "aud") warnings.push(`order ${o.id} is in ${o.currency.code}, counted as AUD`);
     const net = (o.total - (o.refund_amount ?? 0)) / multiplier;
-    if (o.total > 0) {
+    if (o.status === "pending") {
+      if (o.total > 0) {
+        unpaid.set(day, unpaid.get(day)! + 1);
+        unpaidRevenue.set(day, unpaidRevenue.get(day)! + net);
+      }
+    } else if (o.total > 0) {
       bookings.set(day, bookings.get(day)! + 1);
       revenue.set(day, revenue.get(day)! + net);
       seats.set(day, seats.get(day)! + (o.issued_tickets ?? []).filter((t) => (t.status ?? "valid") === "valid").length);
-    } else if (o.status === "completed") {
+    } else {
       free.set(day, free.get(day)! + 1);
     }
   }
@@ -105,6 +124,8 @@ export function ordersToObservations(orders: TtOrder[], days: string[]): { obser
       ...rows("ticket_tailor.tickets", seats),
       ...rows("ticket_tailor.revenue", revenue),
       ...rows("ticket_tailor.free_signups", free),
+      ...rows("ticket_tailor.unpaid_orders", unpaid),
+      ...rows("ticket_tailor.unpaid_revenue", unpaidRevenue),
     ],
     warnings: [...new Set(warnings)],
   };

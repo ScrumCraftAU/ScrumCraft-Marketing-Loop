@@ -1,8 +1,8 @@
 import "server-only";
 import { env, isTicketTailorConfigured } from "@/lib/env";
 import { adelaideDay, adelaideMidnight, lastDays } from "./days";
-import { fillRateSnapshot, ordersToObservations, type TtEvent, type TtOrder } from "./ticket-tailor";
-import { defaultDayCount, recordPullError, storePull } from "./store";
+import { fillRateSnapshot, ordersToObservations, reconcileFrom, type TtEvent, type TtOrder } from "./ticket-tailor";
+import { defaultDayCount, recordPullError, storePull, storedDaysWith } from "./store";
 
 const API = "https://api.tickettailor.com/v1";
 const MAX_PAGES = 50; // 100 orders a page; far above our volume, but bounded
@@ -20,14 +20,26 @@ async function tt<T>(pathOrUrl: string): Promise<T> {
 
 /**
  * Pulls Ticket Tailor orders created in the last `dayCount` Adelaide days (to yesterday) and
- * stores daily bookings, seats, revenue and free sign-ups.
+ * stores daily bookings, seats, revenue, free sign-ups and unpaid (pending offline) orders. The window
+ * reaches back to the oldest unpaid order, pending now or stored as unpaid before, so an order paid
+ * weeks after booking moves from unpaid to paid revenue (SCM-438).
  */
 export async function pullTicketTailor(dayCount?: number): Promise<{ ok: boolean; stored: number; days: number; orders: number; warnings: string[]; error?: string }> {
   if (!isTicketTailorConfigured()) return { ok: false, stored: 0, days: 0, orders: 0, warnings: [], error: "TICKET_TAILOR_API_KEY is not set" };
-  const days = lastDays(dayCount ?? (await defaultDayCount("ticket_tailor")));
+  let days = lastDays(dayCount ?? (await defaultDayCount("ticket_tailor")));
+  const warnings: string[] = [];
+  if (dayCount === undefined) {
+    try {
+      const pending: { data: TtOrder[] } = await tt(`/orders?${new URLSearchParams({ status: "pending", limit: "100" })}`);
+      const unpaidDays = [...pending.data.map((o) => adelaideDay(o.created_at * 1000)), ...(await storedDaysWith("ticket_tailor.unpaid_orders"))];
+      const span = reconcileFrom(days[0], unpaidDays, days[days.length - 1]);
+      if (span) days = lastDays(span);
+    } catch (err) {
+      warnings.push(`unpaid reconciliation window: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   const from = Math.floor(adelaideMidnight(days[0]) / 1000);
   const to = Math.floor(adelaideMidnight(adelaideDay(adelaideMidnight(days[days.length - 1]) + 36 * 3_600_000)!) / 1000);
-  const warnings: string[] = [];
   const raw: Record<string, unknown> = { days: [days[0], days[days.length - 1]] };
 
   try {
