@@ -8,7 +8,7 @@ const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://googleads.googleapis.com";
 // Google Ads versions its API and sunsets old ones a few times a year. Bump this when a version
 // retires — https://developers.google.com/google-ads/api/docs/release-notes (a retired version 404s).
-const VERSION = "v18";
+const VERSION = "v26";
 const FIRST_PULL_DAYS = 365; // ad history is short, so the first pull backfills a year
 
 /** Exchange the long-lived refresh token for a short-lived access token. */
