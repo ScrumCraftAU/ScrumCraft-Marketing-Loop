@@ -10,6 +10,11 @@
   (metric keys with + - * / and parentheses, see `src/lib/metrics/formula.ts`).
 - Verify with `npm run typecheck && npm run lint && npm run build`.
 
+## Agents
+- Prospect and new-hire research requests go to the `prospect-researcher` subagent
+  (`.claude/agents/prospect-researcher.md`). Research only, no outreach or CRM writes.
+  See `docs/prospect-research-agent.md`.
+
 ## Brand (source of truth: Confluence "ScrumCraft Brand Guide", approvals by Jason)
 - Colours come only from the tokens in `src/app/globals.css` (`primary`, `cta`, `good`, `bad`,
   `muted-foreground`, …). Never black; no Tailwind default palette; no hex outside globals.css.
