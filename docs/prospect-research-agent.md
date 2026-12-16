@@ -51,3 +51,28 @@ Optional later: a cheap 30-day discovery watch (0.5 credits per notification) fo
 `/prospect <criteria>`, for example `/prospect CFOs at private hospital operators in Australia, started last 3 months, max 50, budget 20 credits`. Output goes to `./outputs/<timestamp>/`.
 
 Headless or scheduled runs: `claude -p "/prospect <criteria>" --output-format json`, with the Crustdata and web tools allowlisted in `.claude/settings.json` so the run does not stop to ask. The outputs folder is git-ignored because it holds real people's names and profile URLs.
+
+## 9. First test query (Morgan Momentum)
+
+The standard first test, anchored to the Morgan Momentum persona (Confluence page 532676610). A leader who just started a Morgan role is Morgan's strongest buying trigger, so this run doubles as a live ICP signal, not just a smoke test.
+
+Run it once Crustdata has credits:
+
+```
+/prospect Head of Technology, VP of Delivery, Director of Engineering or PMO Leader who started in the last 3 months, at Australian organisations with 200+ staff in Financial Services, Telecommunications, Technology, Government or Professional Services. Max 10, budget 20 credits.
+```
+
+Resolved Crustdata filter values (validated free on 16 Dec 2026, so they exist in the index):
+
+- `basic_profile.location.country` = `Australia`
+- `experience.employment_details.current.title` in `Head of Technology`, `VP of Delivery`, `Director of Engineering` (plus close variants and `PMO Leader` / `Transformation Director`, resolved at run)
+- `experience.employment_details.current.seniority_level` in `Director`, `Vice President`, `CXO` (CXO also catches the new CIO, CPO or COO form of the trigger)
+- `experience.employment_details.current.start_date` => today minus 3 months
+- company industries in `Financial Services`, `Telecommunications`, `Media and Telecommunications`, `Government Administration`, `Professional Services`, `Information Technology`
+- company headcount >= 200
+
+Cost: about 12 to 15 credits for 10 verified people. Budget 20 for headroom.
+
+Validation after the run: open 3 or 4 of the LinkedIn profiles and confirm the title, employer and start date all come from the same current record; confirm any month-only dates straddling the window went to Needs review; confirm each organisation classification has a cited URL.
+
+Note on sectors: Morgan lists five. The Remarkable Talent ICP adds Utilities and Resources, so six. This test uses Morgan's five. Add Utilities to widen the net.
