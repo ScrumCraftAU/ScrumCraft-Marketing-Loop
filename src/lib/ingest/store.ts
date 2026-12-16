@@ -39,3 +39,9 @@ export async function defaultDayCount(source: string) {
   const { count } = await db().from("metric_observations").select("id", { count: "exact", head: true }).like("metric_key", `${source}.%`);
   return count ? 14 : 42;
 }
+
+/** Days with a non-zero stored value for `metricKey` (e.g. orders still unpaid at the last pull). */
+export async function storedDaysWith(metricKey: string): Promise<string[]> {
+  const { data } = await db().from("metric_observations").select("date").eq("metric_key", metricKey).eq("dimension", "").gt("value", 0);
+  return (data ?? []).map((r) => r.date as string);
+}
