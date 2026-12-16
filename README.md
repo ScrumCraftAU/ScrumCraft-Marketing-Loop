@@ -100,6 +100,7 @@ Derived metrics (`paid.spend`, `paid.cost_per_booking`, `paid.roas`, …) are **
 | Conversion | Upcoming course fill rate, next 180 days (also per course, `course:<name> <date>`) | `ticket_tailor.fill_rate` | Ticket Tailor |
 | Awareness, Conversion, Revenue | Meta reach, conversions, cost per conversion (also `channel:<platform>`) | `meta_ads.reach`, `meta_ads.conversions`, `meta_ads.cost_per_conversion` | Meta Marketing API / derived |
 | Revenue | LinkedIn ads: pulled daily, overall and by campaign (`campaign:<id>`), spend/impressions/clicks/conversions | `linkedin_ads.*` | LinkedIn Marketing API (`r_ads_reporting`) |
+| Revenue | Google ads: pulled daily, overall and by campaign (`campaign:<id>`), spend/impressions/clicks/conversions, CTR and cost per conversion derived | `google_ads.*` | Google Ads API (GAQL) |
 | Conversion | Checkout-to-booking rate | `checkout.conversion` | derived |
 | Revenue | Booking revenue | `ticket_tailor.revenue` | Ticket Tailor |
 | Revenue | Academy revenue (by course) | `learnworlds.revenue` | LearnWorlds |

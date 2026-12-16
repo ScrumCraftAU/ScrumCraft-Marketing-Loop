@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# prospect research outputs (hold real people's names and profile URLs)
+/outputs/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

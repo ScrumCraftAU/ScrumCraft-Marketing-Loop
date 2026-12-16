@@ -1,12 +1,13 @@
 import "server-only";
 import { addDays, format, parseISO, subMinutes } from "date-fns";
 import { db } from "@/lib/supabase/server";
-import { isAnthropicConfigured, isHubSpotConfigured, isLearnWorldsConfigured, isLinkedInAdsConfigured, isMetaAdsConfigured, isTicketTailorConfigured } from "@/lib/env";
+import { isAnthropicConfigured, isGoogleAdsConfigured, isHubSpotConfigured, isLearnWorldsConfigured, isLinkedInAdsConfigured, isMetaAdsConfigured, isTicketTailorConfigured } from "@/lib/env";
 import { pullHubSpot } from "@/lib/ingest/hubspot-pull";
 import { pullTicketTailor } from "@/lib/ingest/ticket-tailor-pull";
 import { pullLearnWorlds } from "@/lib/ingest/learnworlds-pull";
 import { pullMetaAds } from "@/lib/ingest/meta-ads-pull";
 import { pullLinkedInAds } from "@/lib/ingest/linkedin-ads-pull";
+import { pullGoogleAds } from "@/lib/ingest/google-ads-pull";
 import { computeStats } from "@/lib/metrics/stats";
 import { computeBreakdowns } from "@/lib/metrics/breakdowns-load";
 import { computeSiteStats } from "@/lib/metrics/sites";
@@ -53,6 +54,7 @@ export async function runLoop({ trigger, triggeredBy, dayCount }: RunOptions) {
   if (isLearnWorldsConfigured()) await pullLearnWorlds(dayCount).catch(() => undefined);
   if (isMetaAdsConfigured()) await pullMetaAds(dayCount).catch(() => undefined);
   if (isLinkedInAdsConfigured()) await pullLinkedInAds(dayCount).catch(() => undefined);
+  if (isGoogleAdsConfigured()) await pullGoogleAds(dayCount).catch(() => undefined);
 
   const stats = await computeStats();
   const { data: run, error: runErr } = await supabase
